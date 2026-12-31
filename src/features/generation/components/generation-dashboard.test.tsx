@@ -252,9 +252,7 @@ it("distinguishes empty statistics from an analysis failure", async () => {
     within(statistics).getByText("선택 기간에 출현한 번호가 없어요."),
   ).toBeInTheDocument();
   expect(
-    within(statistics).getByText(
-      "선택 기간에 미출현 회차를 계산할 번호가 없어요.",
-    ),
+    within(statistics).getByText("미출현 회차를 계산할 번호가 없어요."),
   ).toBeInTheDocument();
 });
 

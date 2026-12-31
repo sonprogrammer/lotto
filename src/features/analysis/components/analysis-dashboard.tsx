@@ -3,10 +3,19 @@
 import { useState } from "react";
 
 import { getLottoNumberTone } from "@/shared/lib/get-lotto-number-tone";
+import { UnverifiedRoundNotice } from "@/shared/ui/unverified-round-notice";
 import { useRunWeeklyAnalysis } from "../hooks/use-run-weekly-analysis";
+import { createAnalysisBaseline } from "../lib/create-analysis-baseline";
+import { formatExpectedCount } from "../lib/format-expected-count";
+import { getChanceStatus } from "../lib/get-chance-status";
 import type { AnalysisPeriod } from "../model/analysis-period";
 import { AnalysisPeriodSelector } from "./analysis-period-selector";
+import { ChanceRangeNote } from "./chance-range-note";
+import { ChanceStatusBadge } from "./chance-status-badge";
+import { DigitPairBonusCards } from "./digit-pair-bonus-cards";
 import { FrequencyGapHelp } from "./frequency-gap-help";
+import { StatisticRow } from "./statistic-row";
+import { SumCarryoverCards } from "./sum-carryover-cards";
 
 export function AnalysisDashboard() {
   const [period, setPeriod] = useState<AnalysisPeriod>({
@@ -25,6 +34,14 @@ export function AnalysisDashboard() {
     ? analysisRequest.data
     : undefined;
   const analysis = analysisResult?.analysis;
+  const patterns = analysisResult?.patterns;
+  const baseline =
+    analysis && patterns
+      ? createAnalysisBaseline(
+          analysis.drawCount,
+          patterns.carryover.comparedDrawCount,
+        )
+      : undefined;
   const availableDrawCount =
     analysisResult?.availableDrawCount ?? knownAvailableDrawCount;
 
@@ -118,8 +135,12 @@ export function AnalysisDashboard() {
                     "연결 상태를 확인한 뒤 다시 분석해 주세요."}
                 </p>
               </div>
-            ) : analysis ? (
+            ) : analysis && patterns && baseline ? (
               <>
+                {analysisResult?.isLatestVerified === false &&
+                analysis.latestRound !== null ? (
+                  <UnverifiedRoundNotice latestRound={analysis.latestRound} />
+                ) : null}
                 <p className="analysis-meta">
                   {analysisResult?.period.type === "all"
                     ? "전체"
@@ -132,6 +153,11 @@ export function AnalysisDashboard() {
                   analysisResult?.period.latestRound !== undefined
                     ? ` ${analysisResult.period.latestRound}회까지 · ${analysisResult.period.drawCount}회 반영 · ${analysisResult.period.latestRound}회차 기준`
                     : ` · ${analysisResult?.period.drawCount ?? analysis.drawCount}회 반영`}
+                </p>
+                <p className="mb-1 text-xs leading-relaxed text-slate-500">
+                  ‘기대’는 모든 번호가 같은 확률로 뽑힐 때의 평균이고, ‘보통’은
+                  그때 약 95%가 들어가는 범위예요. 항목이 많아 공정한 추첨에서도
+                  몇 개는 범위를 벗어나며, 다음 회차 당첨 확률과는 관계없어요.
                 </p>
                 <section
                   className="analysis-section"
@@ -148,34 +174,47 @@ export function AnalysisDashboard() {
                       </div>
                     </div>
                     <span className="analysis-section-note">
-                      {analysis.drawCount}회 기준
+                      {analysis.drawCount}회 기준 · 기대{" "}
+                      {formatExpectedCount(baseline.numberFrequency.expected)}회
+                      · 보통 {baseline.numberFrequency.low}–
+                      {baseline.numberFrequency.high}회
                     </span>
                   </div>
                   <ul className="frequency-grid">
                     {analysis.numberFrequencies.map(
-                      ({ number, count, drawsSinceLastAppearance }) => (
-                        <li
-                          className="frequency-item"
-                          key={number}
-                          aria-label={`${number}번, 출현 ${count}회`}
-                        >
-                          <span
-                            className={`frequency-ball lotto-ball-${getLottoNumberTone(number)}`}
-                            aria-hidden="true"
+                      ({ number, count, drawsSinceLastAppearance }) => {
+                        const status = getChanceStatus(
+                          count,
+                          baseline.numberFrequency,
+                        );
+                        return (
+                          <li
+                            className="frequency-item"
+                            key={number}
+                            aria-label={`${number}번, 출현 ${count}회${status ? `, 기대보다 ${status}` : ""}`}
                           >
-                            {number}
-                          </span>
-                          <strong>{count}회</strong>
-                          <span className="frequency-gap">
-                            {drawsSinceLastAppearance === null
-                              ? `${analysisResult?.period.type === "all" ? "전체" : `최근 ${analysisResult?.period.count ?? analysis.drawCount}회`} 내 미출현`
-                              : `${drawsSinceLastAppearance}회 미출현`}
-                          </span>
-                        </li>
-                      ),
+                            <span
+                              className={`frequency-ball lotto-ball-${getLottoNumberTone(number)}`}
+                              aria-hidden="true"
+                            >
+                              {number}
+                            </span>
+                            <strong>{count}회</strong>
+                            {status ? (
+                              <ChanceStatusBadge status={status} />
+                            ) : null}
+                            <span className="frequency-gap">
+                              {drawsSinceLastAppearance === null
+                                ? `${analysisResult?.period.type === "all" ? "전체" : `최근 ${analysisResult?.period.count ?? analysis.drawCount}회`} 내 미출현`
+                                : `${drawsSinceLastAppearance}회 미출현`}
+                            </span>
+                          </li>
+                        );
+                      },
                     )}
                   </ul>
                 </section>
+                <SumCarryoverCards patterns={patterns} baseline={baseline} />
               </>
             ) : (
               <div className="analysis-empty-state" role="status">
@@ -197,7 +236,7 @@ export function AnalysisDashboard() {
                   />
                 ))}
               </div>
-            ) : analysis ? (
+            ) : analysis && baseline ? (
               <div className="analysis-grid">
                 <section
                   className="analysis-section analysis-stat-card"
@@ -207,12 +246,12 @@ export function AnalysisDashboard() {
                   <h2 id="odd-title">홀짝 분포</h2>
                   <ul className="distribution-list">
                     {analysis.oddCountDistribution.map((draws, oddCount) => (
-                      <li key={oddCount}>
-                        <span>
-                          홀수 {oddCount} · 짝수 {6 - oddCount}
-                        </span>
-                        <strong>{draws}회</strong>
-                      </li>
+                      <StatisticRow
+                        key={oddCount}
+                        label={`홀수 ${oddCount} · 짝수 ${6 - oddCount}`}
+                        count={draws}
+                        range={baseline.oddCounts[oddCount]}
+                      />
                     ))}
                   </ul>
                 </section>
@@ -225,12 +264,12 @@ export function AnalysisDashboard() {
                   <h2 id="low-high-title">저수 1–22 · 고수 23–45</h2>
                   <ul className="distribution-list">
                     {analysis.lowCountDistribution.map((lowCount, index) => (
-                      <li key={index}>
-                        <span>
-                          저수 {index} · 고수 {6 - index}
-                        </span>
-                        <strong>{lowCount}회</strong>
-                      </li>
+                      <StatisticRow
+                        key={index}
+                        label={`저수 ${index} · 고수 ${6 - index}`}
+                        count={lowCount}
+                        range={baseline.lowCounts[index]}
+                      />
                     ))}
                   </ul>
                 </section>
@@ -242,22 +281,32 @@ export function AnalysisDashboard() {
                   <p className="analysis-card-eyebrow">NUMBER BANDS</p>
                   <h2 id="bands-title">번호 구간 분포</h2>
                   <ul className="band-list">
-                    {analysis.numberBandCounts.map(({ start, end, count }) => (
-                      <li key={start}>
-                        <span>
-                          {start}–{end}
-                        </span>
-                        <span className="band-track" aria-hidden="true">
-                          <span
-                            className="band-fill"
-                            style={{
-                              width: `${(count / (analysis.drawCount * 6)) * 100}%`,
-                            }}
-                          />
-                        </span>
-                        <strong>{count}회</strong>
-                      </li>
-                    ))}
+                    {analysis.numberBandCounts.map(
+                      ({ start, end, count }, index) => (
+                        <li key={start}>
+                          <span>
+                            {start}–{end}
+                          </span>
+                          <span className="band-track" aria-hidden="true">
+                            <span
+                              className="band-fill"
+                              style={{
+                                width: `${(count / (analysis.drawCount * 6)) * 100}%`,
+                              }}
+                            />
+                          </span>
+                          <strong className="whitespace-nowrap">
+                            {count}회
+                          </strong>
+                          <span className="col-span-2 col-start-2 -mt-1.5">
+                            <ChanceRangeNote
+                              count={count}
+                              range={baseline.numberBands[index]}
+                            />
+                          </span>
+                        </li>
+                      ),
+                    )}
                   </ul>
                 </section>
 
@@ -268,14 +317,17 @@ export function AnalysisDashboard() {
                   <p className="analysis-card-eyebrow">CONSECUTIVE NUMBERS</p>
                   <h2 id="consecutive-title">연속수 패턴</h2>
                   <ul className="consecutive-list">
-                    <li>
-                      <span>연속수가 포함된 회차</span>
-                      <strong>{analysis.consecutiveDrawCount}회</strong>
-                    </li>
-                    <li>
-                      <span>연속된 수 쌍</span>
-                      <strong>{analysis.consecutivePairCount}쌍</strong>
-                    </li>
+                    <StatisticRow
+                      label="연속수가 포함된 회차"
+                      count={analysis.consecutiveDrawCount}
+                      range={baseline.consecutiveDraws}
+                    />
+                    <StatisticRow
+                      label="연속된 수 쌍"
+                      count={analysis.consecutivePairCount}
+                      range={baseline.consecutivePairs}
+                      unit="쌍"
+                    />
                     <li>
                       <span>최장 연속 길이</span>
                       <strong>{analysis.longestConsecutiveRun}개</strong>
@@ -288,13 +340,16 @@ export function AnalysisDashboard() {
                 <p className="analysis-card-eyebrow">ANALYSIS GUIDE</p>
                 <h2>분석 결과를 확인하세요</h2>
                 <p>
-                  실행 후 번호별 출현 통계와 홀짝·고저·구간·연속수 패턴을 확인할
-                  수 있어요.
+                  실행 후 번호별 출현 통계와 홀짝·고저·구간·연속수, 합계·끝수
+                  같은 패턴을 공정한 추첨의 기대값과 비교할 수 있어요.
                 </p>
               </div>
             )}
           </aside>
         </div>
+        {!analysisRequest.isFetching && patterns && baseline ? (
+          <DigitPairBonusCards patterns={patterns} baseline={baseline} />
+        ) : null}
       </section>
     </main>
   );

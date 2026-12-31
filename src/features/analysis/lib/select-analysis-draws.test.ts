@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { selectAnalysisDraws } from "./select-analysis-draws";
 
 const draws = [
-  { roundNumber: 1, numbers: [1, 2, 3, 4, 5, 6] },
-  { roundNumber: 2, numbers: [7, 8, 9, 10, 11, 12] },
-  { roundNumber: 3, numbers: [13, 14, 15, 16, 17, 18] },
-  { roundNumber: 4, numbers: [19, 20, 21, 22, 23, 24] },
+  { roundNumber: 1, numbers: [1, 2, 3, 4, 5, 6], bonusNumber: 45 },
+  { roundNumber: 2, numbers: [7, 8, 9, 10, 11, 12], bonusNumber: 45 },
+  { roundNumber: 3, numbers: [13, 14, 15, 16, 17, 18], bonusNumber: 45 },
+  { roundNumber: 4, numbers: [19, 20, 21, 22, 23, 24], bonusNumber: 45 },
 ];
 
 describe("selectAnalysisDraws", () => {

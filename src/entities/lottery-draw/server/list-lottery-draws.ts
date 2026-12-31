@@ -17,7 +17,10 @@ export async function listLotteryDraws(): Promise<LotteryDraw[]> {
     await getMongoDb()
   )
     .collection<LotteryDrawDocument>("lottery_draws")
-    .find({}, { projection: { _id: 0, roundNumber: 1, numbers: 1 } })
+    .find(
+      {},
+      { projection: { _id: 0, roundNumber: 1, numbers: 1, bonusNumber: 1 } },
+    )
     .sort({ roundNumber: 1 })
     .toArray();
   return rows.map((row) => LotteryDrawAnalysisRowSchema.parse(row));

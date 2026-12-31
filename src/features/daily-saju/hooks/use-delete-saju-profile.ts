@@ -17,6 +17,7 @@ export function useDeleteSajuProfile(userId: string, dateKey: string) {
         (current: unknown) => ({
           ...(current as object),
           profile: null,
+          result: null,
         }),
       );
       queryClient.removeQueries({

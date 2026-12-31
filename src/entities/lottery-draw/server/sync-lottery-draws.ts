@@ -25,7 +25,10 @@ export async function syncLotteryDraws(): Promise<{
   latestDrawVersion: string;
   changed: boolean;
 }> {
-  const latestDrawResponse = await fetchLotteryDrawSource(LATEST_DRAW_URL);
+  const latestDrawResponse = await fetchLotteryDrawSource(
+    LATEST_DRAW_URL,
+    5_000,
+  );
   const latestPublishedDraw = parseSourceResponse(latestDrawResponse)
     .sort((left, right) => left.roundNumber - right.roundNumber)
     .at(-1);
@@ -83,7 +86,7 @@ export async function syncLotteryDraws(): Promise<{
     };
   }
 
-  const allDrawsResponse = await fetchLotteryDrawSource(ALL_DRAWS_URL);
+  const allDrawsResponse = await fetchLotteryDrawSource(ALL_DRAWS_URL, 15_000);
   const draws = parseSourceResponse(allDrawsResponse).sort(
     (left, right) => left.roundNumber - right.roundNumber,
   );
@@ -124,13 +127,16 @@ export async function syncLotteryDraws(): Promise<{
   };
 }
 
-async function fetchLotteryDrawSource(url: string): Promise<unknown> {
+async function fetchLotteryDrawSource(
+  url: string,
+  timeoutMs: number,
+): Promise<unknown> {
   let response: Response;
   try {
     response = await fetch(url, {
       headers: { Accept: "application/json" },
       cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new LotteryDrawSyncError("source_unavailable", true);

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+import { calculatePatternAnalysis } from "../lib/calculate-pattern-analysis";
 import { calculateWeeklyAnalysis } from "../lib/calculate-weekly-analysis";
 import { AnalysisDashboard } from "./analysis-dashboard";
 
@@ -10,6 +11,10 @@ vi.stubGlobal("fetch", fetchMock);
 
 const analysis = calculateWeeklyAnalysis([
   { roundNumber: 1249, numbers: [2, 11, 16, 25, 34, 35] },
+]);
+
+const patterns = calculatePatternAnalysis([
+  { roundNumber: 1249, numbers: [2, 11, 16, 25, 34, 35], bonusNumber: 14 },
 ]);
 
 const period = {
@@ -36,7 +41,7 @@ beforeEach(() => fetchMock.mockReset());
 it("runs analysis only after the user clicks and displays real results", async () => {
   fetchMock.mockResolvedValue(
     new Response(
-      JSON.stringify({ analysis, period, availableDrawCount: 1249 }),
+      JSON.stringify({ analysis, patterns, period, availableDrawCount: 1249 }),
       { status: 200 },
     ),
   );
@@ -73,6 +78,7 @@ it("lets the user select a custom period and reports the returned range", async 
     new Response(
       JSON.stringify({
         analysis,
+        patterns,
         period: { ...period, count: 7 },
         availableDrawCount: 1249,
       }),
@@ -114,7 +120,7 @@ it("lets the user select a custom period and reports the returned range", async 
 it("clears results when the selected period changes", async () => {
   fetchMock.mockResolvedValue(
     new Response(
-      JSON.stringify({ analysis, period, availableDrawCount: 1249 }),
+      JSON.stringify({ analysis, patterns, period, availableDrawCount: 1249 }),
       { status: 200 },
     ),
   );
@@ -145,7 +151,12 @@ it("reuses a fresh browser-cached analysis when returning to a prior period", as
   fetchMock
     .mockResolvedValueOnce(
       new Response(
-        JSON.stringify({ analysis, period, availableDrawCount: 1249 }),
+        JSON.stringify({
+          analysis,
+          patterns,
+          period,
+          availableDrawCount: 1249,
+        }),
         { status: 200 },
       ),
     )
@@ -153,6 +164,7 @@ it("reuses a fresh browser-cached analysis when returning to a prior period", as
       new Response(
         JSON.stringify({
           analysis,
+          patterns,
           period: { ...period, count: 20 },
           availableDrawCount: 1249,
         }),
@@ -205,7 +217,7 @@ it("requires a positive integer before running a custom period", async () => {
 it("limits a custom period to the number of draws already reported by the server", async () => {
   fetchMock.mockResolvedValue(
     new Response(
-      JSON.stringify({ analysis, period, availableDrawCount: 1249 }),
+      JSON.stringify({ analysis, patterns, period, availableDrawCount: 1249 }),
       { status: 200 },
     ),
   );
@@ -242,6 +254,7 @@ it("uses an explicit selected-period message when a number did not appear", asyn
     new Response(
       JSON.stringify({
         analysis: numberWithNoAppearance,
+        patterns,
         period: periodWithoutAppearance,
         availableDrawCount: 1249,
       }),
@@ -255,10 +268,75 @@ it("uses an explicit selected-period message when a number did not appear", asyn
   expect(screen.queryByText("기록 없음")).not.toBeInTheDocument();
 });
 
+it("compares counts with what fair draws would produce", async () => {
+  // 10회 내내 같은 번호가 나온 이력: 번호당 기대 1.3회, 보통 0–3회
+  const repeatedDraws = Array.from({ length: 10 }, (_, index) => ({
+    roundNumber: 1240 + index,
+    numbers: [2, 11, 16, 25, 34, 35],
+    bonusNumber: 14,
+  }));
+  fetchMock.mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        analysis: calculateWeeklyAnalysis(repeatedDraws),
+        patterns: calculatePatternAnalysis(repeatedDraws),
+        period: { ...period, count: 10, drawCount: 10, firstRound: 1240 },
+        availableDrawCount: 1249,
+      }),
+      { status: 200 },
+    ),
+  );
+  renderDashboard();
+  await userEvent.click(screen.getByRole("button", { name: "분석하기" }));
+
+  expect(
+    await screen.findByText(/기대 1.3회 · 보통 0–3회/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("listitem", { name: "2번, 출현 10회, 기대보다 많음" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("listitem", { name: "1번, 출현 0회" }),
+  ).toBeInTheDocument();
+  const sumCard = screen.getByRole("region", { name: "번호 합계" });
+  expect(sumCard).toHaveTextContent("평균 123.0 · 최소 123 · 최대 123");
+  expect(
+    screen.getByRole("region", { name: "직전 회차와 겹친 번호" }),
+  ).toHaveTextContent("비교할 수 있는 9회");
+  expect(screen.getByRole("region", { name: "끝수 분포" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "함께 나온 번호쌍 상위 5개" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("region", { name: "보너스 번호 상위 5개" }),
+  ).toHaveTextContent("10회");
+});
+
+it("explains when saved rounds were used because the source was unreachable", async () => {
+  fetchMock.mockResolvedValue(
+    new Response(
+      JSON.stringify({
+        analysis,
+        patterns,
+        period,
+        availableDrawCount: 1249,
+        isLatestVerified: false,
+      }),
+      { status: 200 },
+    ),
+  );
+  renderDashboard();
+  await userEvent.click(screen.getByRole("button", { name: "분석하기" }));
+
+  expect(await screen.findByText(/동행복권에 연결하지 못해/)).toHaveTextContent(
+    "저장된 1249회까지의 자료를 사용했어요.",
+  );
+});
+
 it("explains the number of consecutive rounds a number has been absent", async () => {
   fetchMock.mockResolvedValue(
     new Response(
-      JSON.stringify({ analysis, period, availableDrawCount: 1249 }),
+      JSON.stringify({ analysis, patterns, period, availableDrawCount: 1249 }),
       { status: 200 },
     ),
   );
@@ -296,7 +374,7 @@ it("shows a skeleton and prevents duplicate analysis requests while pending", as
 
   resolveRequest(
     new Response(
-      JSON.stringify({ analysis, period, availableDrawCount: 1249 }),
+      JSON.stringify({ analysis, patterns, period, availableDrawCount: 1249 }),
       { status: 200 },
     ),
   );

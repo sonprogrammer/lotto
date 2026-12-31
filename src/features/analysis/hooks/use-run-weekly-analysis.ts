@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { PatternAnalysis } from "../lib/calculate-pattern-analysis";
 import type { WeeklyAnalysis } from "../lib/calculate-weekly-analysis";
 import type {
   AnalysisPeriod,
@@ -9,8 +10,10 @@ import type {
 
 export type AnalysisRunResult = {
   analysis: WeeklyAnalysis;
+  patterns: PatternAnalysis;
   period: AnalysisPeriodSummary;
   availableDrawCount: number;
+  isLatestVerified: boolean;
 };
 
 const ANALYSIS_STALE_TIME = 5 * 60 * 1000;

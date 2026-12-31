@@ -1,10 +1,14 @@
-import { SajuProfileInputSchema } from "@/entities/user/model/saju-profile";
+import {
+  SajuProfileInputSchema,
+  type SajuProfile,
+} from "@/entities/user/model/saju-profile";
 import {
   getSajuProfile,
   saveSajuProfile,
 } from "@/entities/user/server/saju-profile-store";
 import { getCurrentUser } from "@/features/auth/server/current-session";
 import { getKstDateKey } from "@/features/daily-saju/lib/get-kst-date-key";
+import { createSajuResult } from "@/features/daily-saju/server/create-saju-result";
 import {
   deleteSajuProfile,
   SajuProfileNotFoundError,
@@ -14,15 +18,23 @@ import {
   privateNoContent,
 } from "@/shared/server/http/private-json";
 
+function createProfileResponse(profile: SajuProfile | null) {
+  const dateKey = getKstDateKey(new Date());
+  return {
+    profile,
+    result: profile && createSajuResult(profile, dateKey),
+    dateKey,
+  };
+}
+
 export async function GET() {
   const currentUser = await getCurrentUser();
   if (!currentUser) return privateJson({ error: "로그인이 필요해요." }, 401);
 
   try {
-    return privateJson({
-      profile: await getSajuProfile(currentUser.userId),
-      dateKey: getKstDateKey(new Date()),
-    });
+    return privateJson(
+      createProfileResponse(await getSajuProfile(currentUser.userId)),
+    );
   } catch {
     return privateJson({ error: "사주 정보를 불러오지 못했어요." }, 500);
   }
@@ -47,7 +59,11 @@ export async function PUT(request: Request) {
   }
 
   try {
-    return privateJson(await saveSajuProfile(currentUser.userId, parsed.data));
+    return privateJson(
+      createProfileResponse(
+        await saveSajuProfile(currentUser.userId, parsed.data),
+      ),
+    );
   } catch {
     return privateJson({ error: "사주 정보를 저장하지 못했어요." }, 500);
   }

@@ -1,6 +1,6 @@
 import { revalidateTag } from "next/cache";
 import { LOTTERY_DRAW_HISTORY_CACHE_TAG } from "@/entities/lottery-draw";
-import { syncAndReconcileSavedCombinationDrawResults } from "@/entities/saved-combination";
+import { ensureLotteryDrawHistory } from "@/entities/saved-combination";
 import {
   getCachedWeeklyAnalysis,
   WEEKLY_ANALYSIS_CACHE_TAG,
@@ -15,13 +15,18 @@ import { getGroqRecommendation } from "./groq-recommendation";
 
 export class GenerationInputError extends Error {}
 
-const DEFAULT_AI_PROMPT =
-  "선택 번호와 집계 통계를 참고해 지원되는 조건을 추천해 주세요. 당첨 예측이나 확률 상승 주장은 하지 마세요.";
+// AI 설명은 한국어만 허용하므로 모델이 옮겨 적을 수 있는 영문 필드 이름을 쓰지 않는다.
+export const DEFAULT_AI_PROMPT = [
+  "홀짝과 저수·고수의 균형을 먼저 보고, 그다음 번호 구간과 연속수, 마지막으로 번호별 출현 횟수를 살펴 지원되는 조건을 추천해 주세요.",
+  "보통 범위를 벗어난 통계만 근거로 쓰고, 설명에는 그 횟수와 기대값을 함께 적어 주세요.",
+  "근거가 없거나 약하면 조건을 걸지 말고, 뚜렷한 특징이 없다고 설명해 주세요.",
+  "출현이 적거나 오래 나오지 않았다는 이유만으로 번호를 제외하지 마세요.",
+  "선택 번호와 어긋나는 조건은 추천하지 마세요.",
+  "당첨 예측이나 확률 상승 주장은 하지 마세요.",
+].join(" ");
 
 export async function runGeneration(request: GenerationRequest) {
-  const syncResult = await syncAndReconcileSavedCombinationDrawResults({
-    maxAttempts: 1,
-  });
+  const syncResult = await ensureLotteryDrawHistory();
   if (
     request.period.type === "recent" &&
     request.period.count > syncResult.drawCount
@@ -86,6 +91,7 @@ export async function runGeneration(request: GenerationRequest) {
   return {
     combinations,
     latestRound: syncResult.latestRound,
+    isLatestVerified: syncResult.isLatestVerified,
     period,
     appliedConstraints: { fixedNumbers: request.fixedNumbers, ...constraints },
     unsupportedConditions: recommendation.unsupportedConditions,

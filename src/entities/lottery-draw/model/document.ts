@@ -73,6 +73,7 @@ export const LotteryDrawDocumentSchema = LotteryDrawRecordBaseSchema.extend({
 export const LotteryDrawAnalysisRowSchema = z.object({
   roundNumber: z.number().int().positive(),
   numbers: LottoNumbersSchema,
+  bonusNumber: LottoNumberSchema,
 });
 
 export type LotteryDrawDocument = z.infer<typeof LotteryDrawDocumentSchema>;

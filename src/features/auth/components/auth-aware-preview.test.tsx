@@ -56,6 +56,12 @@ describe("AuthAwarePreview", () => {
     });
   });
 
+  it("does not fall back to the signed-out preview when the session cannot be read", async () => {
+    getCurrentUserMock.mockRejectedValue(new Error("database unavailable"));
+
+    await expect(AuthAwarePreview()).rejects.toThrow("database unavailable");
+  });
+
   it("shows the daily saju home for a signed-in user and passes the server KST date", async () => {
     getCurrentUserMock.mockResolvedValue({
       userId: "user-1",

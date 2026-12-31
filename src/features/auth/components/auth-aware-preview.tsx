@@ -6,21 +6,19 @@ import { DailySajuHome } from "@/features/daily-saju";
 
 export async function AuthAwarePreview() {
   let isConfigured = false;
-  let isSignedIn = false;
-  let displayName: string | undefined;
-  let userId: string | undefined;
 
   try {
     getKakaoConfig();
     getMongoConfig();
     isConfigured = true;
-    const currentUser = await getCurrentUser();
-    isSignedIn = Boolean(currentUser);
-    displayName = currentUser?.nickname ?? undefined;
-    userId = currentUser?.userId;
   } catch {
     isConfigured = false;
   }
+
+  const currentUser = isConfigured ? await getCurrentUser() : null;
+  const isSignedIn = Boolean(currentUser);
+  const displayName = currentUser?.nickname ?? undefined;
+  const userId = currentUser?.userId;
 
   if (isSignedIn && userId) {
     return (

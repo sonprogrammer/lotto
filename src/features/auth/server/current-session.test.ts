@@ -57,8 +57,8 @@ describe("getCurrentUser", () => {
     await expect(getCurrentUser()).resolves.toBeNull();
   });
 
-  it("returns null if session storage is unavailable", async () => {
+  it("does not report a signed-out state if session storage is unavailable", async () => {
     findActiveMock.mockRejectedValue(new Error("database unavailable"));
-    await expect(getCurrentUser()).resolves.toBeNull();
+    await expect(getCurrentUser()).rejects.toThrow("database unavailable");
   });
 });

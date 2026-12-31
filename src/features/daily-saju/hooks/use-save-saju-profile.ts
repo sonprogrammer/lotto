@@ -9,13 +9,7 @@ export function useSaveSajuProfile(userId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SajuProfileInput) => saveSajuProfileRequest(input),
-    onSuccess: (profile) =>
-      queryClient.setQueryData(
-        sajuProfileQueryKey(userId),
-        (current: unknown) => ({
-          ...(current as object),
-          profile,
-        }),
-      ),
+    onSuccess: (response) =>
+      queryClient.setQueryData(sajuProfileQueryKey(userId), response),
   });
 }

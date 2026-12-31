@@ -20,7 +20,7 @@ vi.mock("@/entities/lottery-draw", () => ({
   LOTTERY_DRAW_HISTORY_CACHE_TAG: "lottery-draw-history",
 }));
 vi.mock("@/entities/saved-combination", () => ({
-  syncAndReconcileSavedCombinationDrawResults: syncLotteryDrawsMock,
+  ensureLotteryDrawHistory: syncLotteryDrawsMock,
 }));
 vi.mock("@/features/analysis", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/analysis")>()),
@@ -76,6 +76,23 @@ it("calculates the requested period using the latest shared source version", asy
   expect(body.period).toEqual(periodSummary);
   expect(body.availableDrawCount).toBe(1249);
   expect(revalidateTagMock).not.toHaveBeenCalled();
+});
+
+it("tells the client when the latest round could not be verified", async () => {
+  syncLotteryDrawsMock.mockResolvedValue({
+    drawCount: 1249,
+    latestRound: 1249,
+    latestDrawVersion: "version-1",
+    changed: false,
+    isLatestVerified: false,
+  });
+
+  const response = await POST(createRequest({ period: { type: "all" } }));
+
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toMatchObject({
+    isLatestVerified: false,
+  });
 });
 
 it("expires shared analysis and history caches after a draw sync changes data", async () => {

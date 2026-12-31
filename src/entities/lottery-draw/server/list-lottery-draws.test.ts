@@ -70,14 +70,16 @@ it("loads only analysis fields ordered by round", async () => {
 
   expect(findMock).toHaveBeenCalledWith(
     {},
-    { projection: { _id: 0, roundNumber: 1, numbers: 1 } },
+    { projection: { _id: 0, roundNumber: 1, numbers: 1, bonusNumber: 1 } },
   );
   expect(sortMock).toHaveBeenCalledWith({ roundNumber: 1 });
   expect(toArrayMock).toHaveBeenCalledOnce();
 });
 
 it("returns valid analysis rows", async () => {
-  const rows = [{ roundNumber: 1162, numbers: [5, 10, 16, 23, 35, 44] }];
+  const rows = [
+    { roundNumber: 1162, numbers: [5, 10, 16, 23, 35, 44], bonusNumber: 7 },
+  ];
   toArrayMock.mockResolvedValue(rows);
 
   await expect(listLotteryDraws()).resolves.toEqual(rows);
@@ -85,7 +87,7 @@ it("returns valid analysis rows", async () => {
 
 it("rejects invalid stored analysis rows", async () => {
   toArrayMock.mockResolvedValue([
-    { roundNumber: 1162, numbers: [5, 10, 16, 23, 35, 35] },
+    { roundNumber: 1162, numbers: [5, 10, 16, 23, 35, 35], bonusNumber: 7 },
   ]);
 
   await expect(listLotteryDraws()).rejects.toThrow();

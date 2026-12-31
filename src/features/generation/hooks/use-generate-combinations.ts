@@ -9,6 +9,7 @@ import type { GenerationStatisticsSummary } from "../model/generation-statistics
 export type GenerationResult = {
   combinations: GeneratedCombination[];
   latestRound: number;
+  isLatestVerified: boolean;
   period: AnalysisPeriodSummary;
   appliedConstraints: {
     fixedNumbers: number[];
