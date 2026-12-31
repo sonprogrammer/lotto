@@ -1,11 +1,12 @@
 import { ObjectId } from "mongodb";
+import { deleteOrphanedNotifications } from "@/entities/notification/server/delete-orphaned-notifications";
 import { getMongoDb } from "@/shared/server/mongodb/client";
 import type { SavedCombination } from "../model/combination";
 import type { SavedCombinationsPage } from "../model/page";
 import type { SavedCombinationDocument } from "../model/document";
 import type { SavedCombinationCreate } from "../model/input";
+import { ensureLotteryDrawHistory } from "./ensure-lottery-draw-history";
 import { serializeSavedCombination } from "./serialize-combination";
-import { syncAndReconcileSavedCombinationDrawResults } from "./sync-and-reconcile-draw-results";
 
 export class SavedCombinationNotFoundError extends Error {}
 
@@ -67,8 +68,9 @@ export async function createSavedCombination(
   input: SavedCombinationCreate,
 ) {
   const collection = await getCollection();
-  const { latestRound: round } =
-    await syncAndReconcileSavedCombinationDrawResults({ maxAttempts: 1 });
+  const { latestRound: round } = await ensureLotteryDrawHistory({
+    requireLatest: true,
+  });
   const now = new Date();
   const common = {
     _id: new ObjectId(),
@@ -102,8 +104,9 @@ export async function updateSavedCombination(
   const collection = await getCollection();
   const existing = await collection.findOne({ _id: new ObjectId(id), userId });
   if (!existing) throw new SavedCombinationNotFoundError();
-  const { latestRound: round } =
-    await syncAndReconcileSavedCombinationDrawResults({ maxAttempts: 1 });
+  const { latestRound: round } = await ensureLotteryDrawHistory({
+    requireLatest: true,
+  });
   const numberVersions = [...existing.numberVersions];
   if (round >= existing.trackingStartRound)
     numberVersions.push({
@@ -131,14 +134,27 @@ export async function updateSavedCombination(
 
 export async function deleteSavedCombinations(userId: string, ids?: string[]) {
   const collection = await getCollection();
-  if (!ids) return (await collection.deleteMany({ userId })).deletedCount;
-  const objectIds = ids.map((id) => new ObjectId(id));
-  return (await collection.deleteMany({ userId, _id: { $in: objectIds } }))
-    .deletedCount;
+  const { deletedCount } = await collection.deleteMany(
+    ids
+      ? { userId, _id: { $in: ids.map((id) => new ObjectId(id)) } }
+      : { userId },
+  );
+  await cleanUpNotifications(userId);
+  return deletedCount;
 }
 
 export async function deleteSavedCombination(userId: string, id: string) {
   const collection = await getCollection();
   const result = await collection.deleteOne({ _id: new ObjectId(id), userId });
+  await cleanUpNotifications(userId);
   if (!result.deletedCount) throw new SavedCombinationNotFoundError();
+}
+
+async function cleanUpNotifications(userId: string) {
+  try {
+    await deleteOrphanedNotifications(userId);
+  } catch {
+    // The combination is already deleted; the next deletion cleans up what is left.
+    console.error("Orphaned notification cleanup failed.");
+  }
 }

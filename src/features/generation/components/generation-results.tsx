@@ -2,6 +2,7 @@ import type { GenerationResult } from "../hooks/use-generate-combinations";
 import { GenerationStatistics } from "./generation-statistics";
 import { SaveGeneratedCombination } from "./save-generated-combination";
 import { LottoNumberBall } from "@/shared/ui/lotto-number-ball";
+import { UnverifiedRoundNotice } from "@/shared/ui/unverified-round-notice";
 
 type Props = { result: GenerationResult; userId: string };
 
@@ -53,6 +54,9 @@ export function GenerationResults({ result, userId }: Props) {
         {periodLabel} · {result.period.firstRound}회부터{" "}
         {result.period.latestRound}회까지 · {result.period.drawCount}회 반영
       </p>
+      {result.isLatestVerified === false && (
+        <UnverifiedRoundNotice latestRound={result.latestRound} />
+      )}
       <ol className="generation-combinations">
         {result.combinations.map(({ numbers }, index) => (
           <li

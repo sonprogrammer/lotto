@@ -76,6 +76,35 @@ describe("getGroqRecommendation", () => {
     expect(options.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it("sends the usual range and only the statistics outside it", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(groqResponse(recommendation));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getGroqRecommendation({
+      ...input,
+      analysisSummary: {
+        ...input.analysisSummary,
+        numberFrequencies: [
+          { number: 4, count: 6, drawsSinceLastAppearance: 2 },
+          { number: 9, count: 9, drawsSinceLastAppearance: 0 },
+        ],
+      },
+    });
+
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(options.body as string);
+    const payload = JSON.parse(body.messages[1].content);
+    expect(payload.numberFrequencyRange).toEqual({
+      expected: 4,
+      low: 0,
+      high: 8,
+    });
+    expect(payload.outOfRangeStatistics).toEqual([
+      "9번 출현: 9회, 기대 4회, 보통 0~8회, 많음",
+    ]);
+    expect(body.messages[0].content).toContain("outOfRangeStatistics");
+  });
+
   it("instructs Groq to return every user-facing phrase in Korean", async () => {
     vi.stubGlobal(
       "fetch",

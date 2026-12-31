@@ -1,7 +1,9 @@
 import type { SajuProfile, SajuProfileInput } from "@/entities/user";
+import type { SajuResult } from "../model/saju-result";
 
 export type SajuProfileResponse = {
   profile: SajuProfile | null;
+  result: SajuResult | null;
   dateKey: string;
 };
 export type DailySajuRecommendation = {
@@ -29,7 +31,7 @@ export async function fetchSajuProfile(): Promise<SajuProfileResponse> {
 
 export async function saveSajuProfileRequest(
   input: SajuProfileInput,
-): Promise<SajuProfile> {
+): Promise<SajuProfileResponse> {
   return readResponse(
     await fetch("/api/saju-profile", {
       method: "PUT",

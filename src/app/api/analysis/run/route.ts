@@ -1,7 +1,7 @@
 import { revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { LOTTERY_DRAW_HISTORY_CACHE_TAG } from "@/entities/lottery-draw";
-import { syncAndReconcileSavedCombinationDrawResults } from "@/entities/saved-combination";
+import { ensureLotteryDrawHistory } from "@/entities/saved-combination";
 import {
   AnalysisPeriodSchema,
   getCachedWeeklyAnalysis,
@@ -36,9 +36,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const syncResult = await syncAndReconcileSavedCombinationDrawResults({
-      maxAttempts: 1,
-    });
+    const syncResult = await ensureLotteryDrawHistory();
     if (
       periodResult.data.type === "recent" &&
       periodResult.data.count > syncResult.drawCount
@@ -59,7 +57,10 @@ export async function POST(request: Request) {
       syncResult.latestDrawVersion,
       periodResult.data,
     );
-    return NextResponse.json(result);
+    return NextResponse.json({
+      ...result,
+      isLatestVerified: syncResult.isLatestVerified,
+    });
   } catch {
     return NextResponse.json(
       { error: "분석 자료를 가져오지 못했어요." },

@@ -47,6 +47,24 @@ describe("calculateWeeklyAnalysis", () => {
     expect(analysis.longestConsecutiveRun).toBe(3);
   });
 
+  it("measures gaps over the full history even when the period is shorter", () => {
+    const history = [
+      { roundNumber: 1, numbers: [40, 41, 42, 43, 44, 45] },
+      { roundNumber: 2, numbers: [1, 2, 3, 4, 5, 6] },
+      { roundNumber: 3, numbers: [1, 2, 3, 4, 5, 7] },
+    ];
+
+    const analysis = calculateWeeklyAnalysis(history.slice(-2), history);
+
+    expect(analysis.drawCount).toBe(2);
+    expect(
+      analysis.numberFrequencies.find(({ number }) => number === 45),
+    ).toEqual({ number: 45, count: 0, drawsSinceLastAppearance: 2 });
+    expect(
+      analysis.numberFrequencies.find(({ number }) => number === 30),
+    ).toEqual({ number: 30, count: 0, drawsSinceLastAppearance: null });
+  });
+
   it("returns an empty result without inventing statistics", () => {
     const analysis = calculateWeeklyAnalysis([]);
 

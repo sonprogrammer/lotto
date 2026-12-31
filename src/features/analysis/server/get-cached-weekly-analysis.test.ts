@@ -17,9 +17,9 @@ import { getCachedWeeklyAnalysis } from "./get-cached-weekly-analysis";
 beforeEach(() => {
   vi.clearAllMocks();
   listLotteryDrawsMock.mockResolvedValue([
-    { roundNumber: 1247, numbers: [1, 2, 3, 4, 5, 6] },
-    { roundNumber: 1248, numbers: [2, 11, 16, 25, 34, 35] },
-    { roundNumber: 1249, numbers: [1, 12, 17, 26, 33, 44] },
+    { roundNumber: 1247, numbers: [1, 2, 3, 4, 5, 6], bonusNumber: 45 },
+    { roundNumber: 1248, numbers: [2, 11, 16, 25, 34, 35], bonusNumber: 14 },
+    { roundNumber: 1249, numbers: [1, 12, 17, 26, 33, 44], bonusNumber: 14 },
   ]);
 });
 
@@ -39,6 +39,14 @@ it("calculates and reports only the selected recent rounds", async () => {
   expect(result.availableDrawCount).toBe(3);
   expect(result.analysis.drawCount).toBe(2);
   expect(result.analysis.latestRound).toBe(1249);
+  expect(result.patterns.topBonusNumbers[0]).toEqual({ number: 14, count: 2 });
+  // 1247회는 선택 기간 밖이지만 3번의 미출현 회차와 1248회의 이월수 계산에는 쓰인다.
+  expect(result.analysis.numberFrequencies[2]).toEqual({
+    number: 3,
+    count: 0,
+    drawsSinceLastAppearance: 2,
+  });
+  expect(result.patterns.carryover.comparedDrawCount).toBe(2);
 });
 
 it("rejects cached history from a different latest round", async () => {

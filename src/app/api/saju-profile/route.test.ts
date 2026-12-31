@@ -51,7 +51,24 @@ it("loads only the session owner's profile and current KST date", async () => {
   expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   await expect(response.json()).resolves.toMatchObject({
     profile: { birthDate: "1980-04-12" },
+    result: { today: { dateKey: "2026-11-14" } },
     dateKey: "2026-11-14",
+  });
+});
+
+it("still returns a profile whose birth date cannot be calculated", async () => {
+  mocks.getSajuProfile.mockResolvedValue({
+    ...profile,
+    birthDate: "1992-09-29",
+    calendarType: "lunar",
+    isLeapMonth: true,
+  });
+
+  const response = await GET();
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toMatchObject({
+    profile: { birthDate: "1992-09-29" },
+    result: null,
   });
 });
 
@@ -68,6 +85,10 @@ it("validates and saves a profile for the current user only", async () => {
     }),
   );
   expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toMatchObject({
+    profile: { birthDate: "1980-04-12" },
+    result: { pillars: expect.any(Array) },
+  });
   expect(mocks.saveSajuProfile).toHaveBeenCalledWith(userId, {
     displayName: "아빠",
     birthDate: "1980-04-12",

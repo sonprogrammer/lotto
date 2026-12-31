@@ -14,6 +14,11 @@ export function useManageSavedCombinations(userId: string) {
     queryClient.invalidateQueries({
       queryKey: savedCombinationsQueryKey(userId),
     });
+  const refreshAfterRemoval = () =>
+    Promise.all([
+      refresh(),
+      queryClient.invalidateQueries({ queryKey: ["notifications", userId] }),
+    ]);
   return {
     update: useMutation({
       mutationFn: ({ id, numbers }: { id: string; numbers: number[] }) =>
@@ -22,11 +27,11 @@ export function useManageSavedCombinations(userId: string) {
     }),
     remove: useMutation({
       mutationFn: deleteSavedCombinationRequest,
-      onSuccess: refresh,
+      onSuccess: refreshAfterRemoval,
     }),
     removeMany: useMutation({
       mutationFn: deleteSavedCombinationsRequest,
-      onSuccess: refresh,
+      onSuccess: refreshAfterRemoval,
     }),
   };
 }

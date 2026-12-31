@@ -1,6 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { calculateWeeklyAnalysis } from "@/features/analysis";
-import { runGeneration, GenerationInputError } from "./run-generation";
+import {
+  DEFAULT_AI_PROMPT,
+  runGeneration,
+  GenerationInputError,
+} from "./run-generation";
 import { GroqProviderError } from "./groq-recommendation";
 
 const {
@@ -19,7 +23,7 @@ vi.mock("@/entities/lottery-draw", () => ({
   LOTTERY_DRAW_HISTORY_CACHE_TAG: "lottery-draw-history",
 }));
 vi.mock("@/entities/saved-combination", () => ({
-  syncAndReconcileSavedCombinationDrawResults: syncLotteryDrawsMock,
+  ensureLotteryDrawHistory: syncLotteryDrawsMock,
 }));
 vi.mock("@/features/analysis", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/features/analysis")>()),
@@ -45,6 +49,7 @@ beforeEach(() => {
     latestRound: 10,
     latestDrawVersion: "version-10",
     changed: false,
+    isLatestVerified: false,
   });
   getCachedWeeklyAnalysisMock.mockResolvedValue({
     analysis,
@@ -71,13 +76,13 @@ it("accepts no fixed numbers and applies one recommendation to multiple combinat
   );
   expect(getGroqRecommendationMock).toHaveBeenCalledOnce();
   expect(getGroqRecommendationMock).toHaveBeenCalledWith({
-    prompt:
-      "선택 번호와 집계 통계를 참고해 지원되는 조건을 추천해 주세요. 당첨 예측이나 확률 상승 주장은 하지 마세요.",
+    prompt: DEFAULT_AI_PROMPT,
     fixedNumbers: [],
     analysisSummary: analysis,
   });
   expect(result).toMatchObject({
     latestRound: 10,
+    isLatestVerified: false,
     period: summary,
     seed: "seed-one",
     explanation: "집계 통계를 참고했습니다.",
@@ -135,8 +140,7 @@ it.each([undefined, "", "   "])(
     });
     expect(getGroqRecommendationMock).toHaveBeenCalledOnce();
     expect(getGroqRecommendationMock).toHaveBeenCalledWith({
-      prompt:
-        "선택 번호와 집계 통계를 참고해 지원되는 조건을 추천해 주세요. 당첨 예측이나 확률 상승 주장은 하지 마세요.",
+      prompt: DEFAULT_AI_PROMPT,
       fixedNumbers: [3, 8],
       analysisSummary: analysis,
     });
@@ -150,6 +154,10 @@ it.each([undefined, "", "   "])(
     expect(result.combinations[0].numbers).not.toContain(44);
   },
 );
+
+it("keeps the default prompt free of Latin letters the AI could echo", () => {
+  expect(DEFAULT_AI_PROMPT).not.toMatch(/[A-Za-z]/);
+});
 
 it("rejects a period longer than available history", async () => {
   await expect(

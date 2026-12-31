@@ -4,6 +4,7 @@ import {
   GenerationConstraintsSchema,
   type GenerationConstraints,
 } from "@/features/generation/lib/generate-combinations";
+import { summarizeChanceRanges } from "@/features/generation/lib/summarize-chance-ranges";
 
 const LotteryNumberSchema = z.number().int().min(1).max(45);
 const KoreanUserFacingTextSchema = z
@@ -123,7 +124,7 @@ export async function getGroqRecommendation({
           {
             role: "system",
             content:
-              "사용자의 로또 번호 조건은 지원하는 제약만으로 해석하세요: excludedNumbers, oddCount, lowCount(1~22), minNumber, maxNumber, allowConsecutive. 지정하지 않은 단일 조건은 null, 제외 번호가 없으면 []를 사용하세요. 정확히 적용할 수 없는 조건은 unsupportedConditions에 적으세요. 당첨 번호를 지어내거나 예측하지 마세요. 아직 조합이 생성되기 전이므로 특정 조합이 아닌 전체 추천에 적용한 통계 기준을 한두 문장으로 설명하세요. 당첨 확률이 높아진다고 주장하지 마세요. JSON의 사용자에게 보이는 모든 문구, 즉 unsupportedConditions의 각 항목과 explanation은 반드시 자연스러운 한국어로 작성하세요. 사용자가 다른 언어로 요청해도 이 규칙이 우선합니다. 영문 단어, 영문 알파벳, 로마자 표기를 포함하지 마세요. 영어 조건은 그대로 인용하지 말고 뜻을 한국어로 바꿔 적으세요. JSON 스키마를 지켜 응답하세요.",
+              "사용자의 로또 번호 조건은 지원하는 제약만으로 해석하세요: excludedNumbers, oddCount, lowCount(1~22), minNumber, maxNumber, allowConsecutive. 지정하지 않은 단일 조건은 null, 제외 번호가 없으면 []를 사용하세요. 정확히 적용할 수 없는 조건은 unsupportedConditions에 적으세요. 당첨 번호를 지어내거나 예측하지 마세요. numberFrequencyRange는 공정한 추첨일 때 번호 하나의 기대 출현 횟수와 약 95%가 들어가는 보통 범위이고, outOfRangeStatistics는 보통 범위를 벗어난 통계 목록입니다. 목록에 없는 차이는 우연으로 설명되므로 특징이나 경향이라고 하지 마세요. 공정한 추첨에서도 몇 개는 범위를 벗어날 수 있으므로 목록에 있는 통계도 과거 기록으로만 설명하세요. 아직 조합이 생성되기 전이므로 특정 조합이 아닌 전체 추천에 적용한 통계 기준을 한두 문장으로 설명하세요. 당첨 확률이 높아진다고 주장하지 마세요. JSON의 사용자에게 보이는 모든 문구, 즉 unsupportedConditions의 각 항목과 explanation은 반드시 자연스러운 한국어로 작성하세요. 사용자가 다른 언어로 요청해도 이 규칙이 우선합니다. 영문 단어, 영문 알파벳, 로마자 표기를 포함하지 마세요. 영어 조건은 그대로 인용하지 말고 뜻을 한국어로 바꿔 적으세요. JSON 스키마를 지켜 응답하세요.",
           },
           {
             role: "user",
@@ -131,6 +132,7 @@ export async function getGroqRecommendation({
               prompt: prompt ?? "",
               fixedNumbers,
               analysisSummary,
+              ...summarizeChanceRanges(analysisSummary),
             }),
           },
         ],

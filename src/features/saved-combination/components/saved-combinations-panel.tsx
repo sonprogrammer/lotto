@@ -102,7 +102,7 @@ export function SavedCombinationsPanel({
               ? `선택한 ${deleteTarget.ids.length}개 조합을 삭제할까요?`
               : `저장한 ${deleteTarget.count}개 조합을 모두 삭제할까요?`,
         description:
-          "조합과 연결된 당첨 확인 이력도 함께 삭제되며, 삭제한 내용은 복구할 수 없어요.",
+          "조합과 연결된 당첨 확인 이력과 알림도 함께 삭제되며, 삭제한 내용은 복구할 수 없어요.",
       }
     : { title: "", description: "" };
 

@@ -129,6 +129,26 @@ describe("generateCombinations", () => {
     ).toThrow(/impossible/i);
   });
 
+  it("does not favor wide number bands when every number is equally frequent", () => {
+    const sequence = Array.from({ length: 90 }, (_, index) => (index % 45) + 1);
+    const uniform = calculateWeeklyAnalysis(
+      Array.from({ length: 15 }, (_, index) => ({
+        roundNumber: index + 1,
+        numbers: sequence.slice(index * 6, index * 6 + 6),
+      })),
+    );
+    const scoreOf = (fixedNumbers: number[]) =>
+      generateCombinations({
+        analysis: uniform,
+        fixedNumbers,
+        count: 1,
+        seed: "uniform",
+      })[0].score;
+
+    // 38 and 44 are both even and high, and neither adds a consecutive pair.
+    expect(scoreOf([1, 3, 5, 24, 26, 44])).toBe(scoreOf([1, 3, 5, 24, 26, 38]));
+  });
+
   it("scores candidates using the supplied statistics", () => {
     const input = {
       fixedNumbers: [2, 4, 11, 22, 23, 44],

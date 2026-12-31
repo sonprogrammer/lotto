@@ -10,7 +10,6 @@ type Props = {
   onDelete: () => Promise<void>;
   isSaving?: boolean;
   isDeleting?: boolean;
-  error?: string;
 };
 
 const fieldClassName =
@@ -57,7 +56,6 @@ export function SajuProfileForm({
   onDelete,
   isSaving = false,
   isDeleting = false,
-  error,
 }: Props) {
   const [isEditing, setIsEditing] = useState(!profile);
   const [isDeleteOpen, setDeleteOpen] = useState(false);
@@ -100,7 +98,7 @@ export function SajuProfileForm({
       setIsEditing(false);
     } catch {
       setLocalError(
-        "사주 정보를 저장하지 못했어요. 입력한 내용을 확인해 주세요.",
+        "사주 정보를 저장하지 못했어요. 입력한 내용을 확인하고 다시 시도해 주세요.",
       );
     }
   }
@@ -108,7 +106,7 @@ export function SajuProfileForm({
   if (profile && !isEditing) {
     return (
       <section
-        className="w-full rounded-[28px] border border-white bg-white/85 p-6 text-left shadow-[0_18px_50px_rgb(39_56_82_/_7%)] backdrop-blur sm:p-8"
+        className="w-full rounded-[28px] border border-white bg-white/85 p-6 text-left shadow-[0_18px_50px_rgb(39_56_82/7%)] backdrop-blur sm:p-8"
         aria-labelledby="saju-profile-title"
       >
         <p className="text-xs font-bold tracking-[0.16em] text-slate-400">
@@ -155,8 +153,9 @@ export function SajuProfileForm({
           confirmLabel="삭제하기"
           isDestructive
           isPending={isDeleting}
-          error={localError || error}
+          error={localError}
           onConfirm={async () => {
+            setLocalError("");
             try {
               await onDelete();
               setDisplayName("");
@@ -172,7 +171,10 @@ export function SajuProfileForm({
               );
             }
           }}
-          onCancel={() => setDeleteOpen(false)}
+          onCancel={() => {
+            setLocalError("");
+            setDeleteOpen(false);
+          }}
         />
       </section>
     );
@@ -180,7 +182,7 @@ export function SajuProfileForm({
 
   return (
     <section
-      className="w-full rounded-[28px] border border-white bg-white/85 p-6 text-left shadow-[0_18px_50px_rgb(39_56_82_/_7%)] backdrop-blur sm:p-8"
+      className="w-full rounded-[28px] border border-white bg-white/85 p-6 text-left shadow-[0_18px_50px_rgb(39_56_82/7%)] backdrop-blur sm:p-8"
       aria-labelledby="saju-profile-title"
     >
       <p className="text-xs font-bold tracking-[0.16em] text-slate-400">
@@ -286,19 +288,22 @@ export function SajuProfileForm({
             윤달
           </label>
         )}
-        {(error || localError) && (
+        {localError && (
           <p
             role="alert"
             className="rounded-2xl bg-rose-50 p-3 text-sm text-rose-800 sm:col-span-2"
           >
-            {localError || error}
+            {localError}
           </p>
         )}
         <div className="flex gap-2 sm:col-span-2">
           {profile && (
             <button
               type="button"
-              onClick={() => setIsEditing(false)}
+              onClick={() => {
+                setLocalError("");
+                setIsEditing(false);
+              }}
               className="rounded-full border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700"
             >
               취소

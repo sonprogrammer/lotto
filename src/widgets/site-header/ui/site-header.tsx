@@ -7,6 +7,7 @@ import { AuthControl } from "@/features/auth/components/auth-control";
 import { SavedPromptManagerDialog } from "@/features/saved-prompt/components/saved-prompt-manager-dialog";
 import { NotificationBell } from "@/features/notification/components/notification-bell";
 import { PushPermissionPrompt } from "@/features/notification/components/push-permission-prompt";
+import Image from "next/image";
 
 type SiteHeaderProps = {
   displayName?: string;
@@ -41,9 +42,7 @@ export function SiteHeader({
           aria-label="로또 6/45 홈"
           aria-current={pathname === "/" ? "page" : undefined}
         >
-          <span className="brand-mark" aria-hidden="true">
-            6
-          </span>
+          <Image src={"/lotto_icon.png"} width={40} height={40} alt="" />
           <span>LOTTO 6/45</span>
         </Link>
         {isSignedIn && (

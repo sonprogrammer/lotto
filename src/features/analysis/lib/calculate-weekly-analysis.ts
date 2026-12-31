@@ -1,12 +1,14 @@
 import type { LotteryDraw } from "@/entities/lottery-draw/model/types";
 
-const NUMBER_BANDS = [
+export const NUMBER_BANDS = [
   { start: 1, end: 10 },
   { start: 11, end: 20 },
   { start: 21, end: 30 },
   { start: 31, end: 40 },
   { start: 41, end: 45 },
 ] as const;
+
+type DrawNumbers = Pick<LotteryDraw, "roundNumber" | "numbers">;
 
 type NumberFrequency = {
   number: number;
@@ -26,13 +28,18 @@ export type WeeklyAnalysis = {
   longestConsecutiveRun: number;
 };
 
+/**
+ * `input`은 선택한 기간의 회차, `historyInput`은 같은 마지막 회차까지의 전체 이력입니다.
+ * 미출현 회차만 전체 이력으로 계산합니다.
+ */
 export function calculateWeeklyAnalysis(
-  input: readonly LotteryDraw[],
+  input: readonly DrawNumbers[],
+  historyInput: readonly DrawNumbers[] = input,
 ): WeeklyAnalysis {
-  const draws = [...input].sort(
-    (left, right) => left.roundNumber - right.roundNumber,
-  );
+  const draws = sortByRound(input);
+  const history = sortByRound(historyInput);
   validateDraws(draws);
+  validateDraws(history);
 
   const frequencyCounts = Array.from({ length: 46 }, () => 0);
   const lastAppearance = Array.from({ length: 46 }, () => -1);
@@ -43,7 +50,11 @@ export function calculateWeeklyAnalysis(
   let consecutivePairCount = 0;
   let longestConsecutiveRun = 0;
 
-  draws.forEach((draw, drawIndex) => {
+  history.forEach((draw, drawIndex) => {
+    for (const number of draw.numbers) lastAppearance[number] = drawIndex;
+  });
+
+  draws.forEach((draw) => {
     let oddCount = 0;
     let lowCount = 0;
     const sortedNumbers = [...draw.numbers].sort((left, right) => left - right);
@@ -53,7 +64,6 @@ export function calculateWeeklyAnalysis(
     for (let index = 0; index < sortedNumbers.length; index += 1) {
       const number = sortedNumbers[index];
       frequencyCounts[number] += 1;
-      lastAppearance[number] = drawIndex;
       if (number % 2 === 1) oddCount += 1;
       if (number <= 22) lowCount += 1;
 
@@ -87,7 +97,7 @@ export function calculateWeeklyAnalysis(
         number,
         count: frequencyCounts[number],
         drawsSinceLastAppearance:
-          lastIndex < 0 ? null : draws.length - 1 - lastIndex,
+          lastIndex < 0 ? null : history.length - 1 - lastIndex,
       };
     }),
     oddCountDistribution,
@@ -99,7 +109,11 @@ export function calculateWeeklyAnalysis(
   };
 }
 
-function validateDraws(draws: readonly LotteryDraw[]) {
+function sortByRound(draws: readonly DrawNumbers[]): DrawNumbers[] {
+  return [...draws].sort((left, right) => left.roundNumber - right.roundNumber);
+}
+
+function validateDraws(draws: readonly DrawNumbers[]) {
   let previousRound = 0;
 
   for (const draw of draws) {

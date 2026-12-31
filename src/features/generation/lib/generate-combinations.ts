@@ -260,16 +260,17 @@ function scoreCombination(
     ((analysis.oddCountDistribution[oddCount] ?? 0) +
       (analysis.lowCountDistribution[lowCount] ?? 0)) /
     analysis.drawCount;
+  // 41–45 구간은 번호가 5개뿐이므로 구간 합계가 아닌 번호당 평균 출현 횟수로 비교한다.
   const bandScore =
     analysis.numberBandCounts.reduce(
       (total, band) =>
         total +
-        numbers.filter((number) => number >= band.start && number <= band.end)
+        (numbers.filter((number) => number >= band.start && number <= band.end)
           .length *
-          band.count,
+          band.count) /
+          (band.end - band.start + 1),
       0,
-    ) /
-    (analysis.drawCount * 6);
+    ) / analysis.drawCount;
   const hasConsecutive = numbers.some(
     (number, index) => index > 0 && number === numbers[index - 1] + 1,
   );
